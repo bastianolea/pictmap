@@ -25,12 +25,3 @@ get_pictures <- function(path) {
 
   return(files)
 }
-get_pictures <- function(path) {
-  files <- fs::dir_info(path) |>
-    dplyr::filter(
-      fs::path_ext(path) %in% c("jpg", "jpeg", "png", "heic", "tif", "tiff")
-    ) |>
-    dplyr::select(path, size, time = birth_time)
-
-  return(files)
-}
