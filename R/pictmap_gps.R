@@ -1,30 +1,30 @@
 #' Extract GPS coordinates from picture metadata
 #'
 #' Reads EXIF metadata from the pictures listed in `data` and returns their
-#' capture date and GPS coordinates. Intended to be used after [get_pictures()].
+#' capture date and GPS coordinates. Intended to be used after [pictmap_pics()].
 #' Pictures without GPS data are kept, with `NA` coordinates.
 #'
 #' @param data A data frame with a `path` column of picture file paths, such as
-#'   the output of [get_pictures()].
+#'   the output of [pictmap_pics()].
 #'
 #' @return A tibble with columns `path`, `date` (original capture date-time as
 #'   character), `lat`, and `lon`, sorted by `date` in descending order.
 #'
-#' @seealso [get_pictures()]
+#' @seealso [pictmap_pics()]
 #'
 #' @examples
 #' \dontrun{
-#' get_pictures(demo_pictures()) |>
-#'   extract_gps_data()
+#' pictmap_pics(demo_pictures()) |>
+#'   pictmap_gps()
 #' }
-extract_gps_data <- function(data) {
+pictmap_gps <- function(data) {
   if (!"path" %in% names(data)) {
     cli::cli_abort(
-      "`path` column not found. File paths are required. Try {.fun get_pictures}."
+      "`path` column not found. File paths are required. Try {.fun pictmap_pics}."
     )
   }
 
-  # data <- get_pictures(demo_pictures())
+  # data <- pictmap_pics(demo_pictures())
 
   metadata <- exiftoolr::exif_read(data$path)
 
@@ -52,14 +52,14 @@ extract_gps_data <- function(data) {
 
   return(coords)
 }
-extract_gps_data <- function(data) {
+pictmap_gps <- function(data) {
   if (!"path" %in% names(data)) {
     cli::cli_abort(
-      "`path` column not found. File paths are required. Try {.fun get_pictures}."
+      "`path` column not found. File paths are required. Try {.fun pictmap_pics}."
     )
   }
 
-  # data <- get_pictures(demo_pictures())
+  # data <- pictmap_pics(demo_pictures())
 
   metadata <- exiftoolr::exif_read(data$path)
 

@@ -1,2 +1,6 @@
 ^pictmap\.Rproj$
 ^\.Rproj\.user$
+^README\.Rmd$
+^LICENSE\.md$
+_pendientes.md
+probar.R

@@ -11,12 +11,12 @@
 #'
 #' @examples
 #' \dontrun{
-#' get_pictures("~/Pictures")
+#' pictmap_pics("~/Pictures")
 #' }
 #'
-#' get_pictures(demo_pictures())
+#' pictmap_pics(demo_pictures())
 #'
-get_pictures <- function(path) {
+pictmap_pics <- function(path) {
   files <- fs::dir_info(path, recurse = TRUE) |>
     dplyr::filter(
       fs::path_ext(path) %in% c("jpg", "jpeg", "png", "heic", "tif", "tiff")

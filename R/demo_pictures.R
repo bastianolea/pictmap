@@ -8,5 +8,5 @@
 #' @examples
 #' demo_pictures()
 demo_pictures <- function() {
-  "inst/extdata"
+  system.file("extdata", package = "pictmap", mustWork = TRUE)
 }
