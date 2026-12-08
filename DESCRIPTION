@@ -15,3 +15,5 @@ Imports:
     fs,
     mapgl,
     tidygeocoder
+URL: https://github.com/bastianolea/pictmap
+BugReports: https://github.com/bastianolea/pictmap/issues
