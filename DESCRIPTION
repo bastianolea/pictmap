@@ -1,8 +1,10 @@
 Package: pictmap
-Title: What the Package Does (One Line, Title Case)
-Version: 0.0.0.9000
+Title: Create Interactive Maps From Pictures
+Version: 0.0.1
 Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
+    person("Bastián", "Olea Herrera", , "bastianolea@gmail.com", role = c("aut", "cre"),
+             comment = c(url = "https://bastianolea.rbind.io",
+                         ORCID = "0000-0001-6541-0367"))
 Description: What the package does (one paragraph).
 License: MIT + file LICENSE
 Encoding: UTF-8
