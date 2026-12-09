@@ -3,4 +3,6 @@
 ^README\.Rmd$
 ^LICENSE\.md$
 _pendientes.md
-probar.R
+dev/*
+^dev$
+^readme\.qmd$

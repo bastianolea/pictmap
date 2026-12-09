@@ -1,0 +1,123 @@
+---
+title: "Imágenes en popups de pictmap: dificultades y casos de uso"
+lang: "es"
+format: 
+  html:
+    toc: true
+    embed-resources: true
+mermaid:
+  theme: neutral
+---
+
+::: {.callout-note}
+This report was generated using AI under general human direction. At the time of generation, the contents have not been comprehensively reviewed by a human analyst.
+
+<!--
+To indicate human review: Delete the line above about contents not being reviewed, and replace this comment with:
+The contents have been reviewed and validated by [Your Name], [Your Role] on [Date].
+-->
+:::
+
+# Problema de fondo
+
+`pictmap()` arma el popup como un texto HTML (`<img src="{path}">`) que queda guardado dentro del JSON del widget de `mapgl`. Eso genera tres problemas:
+
+- **Rutas locales absolutas no cargan**: `/Users/.../foto.jpg` falla en el Viewer (servido por http) y en cualquier HTML publicado.
+- **Nadie ve la referencia**: Quarto, pandoc y `saveWidget()` solo copian o incrustan recursos que aparecen en el HTML visible, no los que van escondidos en el JSON de un widget. La foto no viaja sola.
+- **Destino desconocido**: la carpeta final de los archivos cambia según el contexto (`lib/`, `<nombre>_files/`, `site_libs/`) y R no la conoce cuando crea el mapa.
+
+Conclusión: el paquete tiene que encargarse de *entregar* las imágenes, y ninguna forma de entrega sirve para todos los contextos.
+
+# Estrategias de entrega
+
+| Estrategia            | Funcionamiento                                                    | Ventaja                            | Limitación                                     |
+|-----------------------|-------------------------------------------------------------------|------------------------------------|------------------------------------------------|
+| Base64                | `<img src="data:image/jpeg;base64,...">` dentro del popup         | Funciona en todo contexto, sin JS  | Peso del HTML; todo se descarga al abrir       |
+| Carpeta + ruta relativa | Copiar fotos a `fotos/` junto al documento y usar `fotos/x.jpg` | Simple, sin JS, HTML liviano       | Requiere `resources:`; no sirve en el Viewer   |
+| Dependencia HTML      | `htmltools::htmlDependency()` adjunta las fotos al widget         | Las fotos se copian solas          | Ruta variable (requiere JS); muere al incrustar |
+| URL remota            | El usuario entrega una columna con URLs ya alojadas               | Trivial para el paquete            | Requiere alojamiento e internet                |
+
+# Pruebas realizadas
+
+Se probó cada mecanismo con un widget `mapgl` mínimo (Quarto y `htmlwidgets` actuales, diciembre 2026):
+
+| Prueba                                              | Resultado                                                        |
+|-----------------------------------------------------|------------------------------------------------------------------|
+| Dependencia + `saveWidget(selfcontained = TRUE)`    | Foto **eliminada** (no queda archivo ni referencia en el HTML)   |
+| Dependencia + `saveWidget(selfcontained = FALSE)`   | Copiada a `<nombre>_files/pictmap-fotos-0.1/`                    |
+| Dependencia + Quarto `embed-resources: true`        | Foto **eliminada**                                               |
+| Dependencia + sitio Quarto                          | Copiada a `_site/site_libs/pictmap-fotos-0.1/`                   |
+| Ruta relativa en el JSON + sitio Quarto             | **No se copia**                                                  |
+| Ruta relativa + `resources: fotos/*` en el post     | Copiada a `_site/posts/<post>/fotos/`                            |
+| Dependencia + `freeze: auto`                        | Foto guardada en `_freeze/site_libs/`; sobrevive al re-renderizar |
+| Miniatura 500 px, JPEG calidad 80, sin EXIF          | ~62 KB por foto (~83 KB en base64)                               |
+
+Como referencia de peso, el widget de `mapgl` autocontenido ya pesa ~3,3 MB sin fotos. Con miniaturas, 100 fotos en base64 suman unos 8 MB más. Es pesado, pero manejable. Con originales de celular (3–5 MB cada una) sería inviable. Esa es la razón detrás del descarte de base64 anotado en `_pendientes.md`.
+
+Una consecuencia de `freeze`: si `_freeze/` se versiona, las fotos de la dependencia quedan en el repositorio del blog.
+
+# Casos de uso
+
+| Contexto                                 | Base64 | Carpeta              | Dependencia        | URL |
+|------------------------------------------|--------|----------------------|--------------------|-----|
+| Consola, Viewer de RStudio/Positron      | Sí     | No                   | Sí                 | Sí  |
+| Blog o sitio Quarto                      | Sí     | Sí, con `resources:` | Sí, con JS         | Sí  |
+| Quarto con `embed-resources: true`       | Sí     | No                   | No                 | Sí  |
+| R Markdown (autocontenido por defecto)   | Sí     | No                   | No                 | Sí  |
+| `saveWidget()` por defecto (autocontenido) | Sí   | No                   | No                 | Sí  |
+| `saveWidget(selfcontained = FALSE)`      | Sí     | Manual               | Sí, con JS         | Sí  |
+| Shiny                                    | Sí     | `addResourcePath()`  | Sí                 | Sí  |
+| Widget en `<iframe>` en otro sitio       | Sí     | Manual               | Subiendo `_files/` | Sí  |
+
+Lectura:
+
+- **Base64 es la única opción universal** (además de URL remota). Es la indicada para reportes que se envían por correo, para `saveWidget()` por defecto y para quien no quiere configurar nada.
+- Para el **blog Quarto** sirven todas. Carpeta y dependencia producen páginas más livianas, que importa cuando hay muchas fotos.
+- La dependencia tiene un costo extra: la ruta a `site_libs/` cambia según la profundidad del post (`../../site_libs/...`), así que un JS debe calcularla en el navegador. Por ejemplo, un script incluido en la misma dependencia puede leer `document.currentScript.src`.
+
+# Dificultades transversales
+
+Estas dificultades aplican con cualquier estrategia:
+
+- **Peso**: el popup muestra 200 px, pero una foto de celular tiene 4000 px. Las miniaturas (`magick`) resuelven el problema y cambian por completo la evaluación de base64.
+- **Formatos**: `pictmap_pics()` acepta HEIC y TIFF, que los navegadores no muestran. Hay que convertirlos a JPEG.
+- **Orientación**: aplicar `image_orient()` antes de borrar el EXIF, o las fotos verticales quedan giradas.
+- **Privacidad**: publicar originales expone coordenadas exactas, dispositivo y fecha. `image_strip()` las elimina.
+- **Nombres duplicados**: la búsqueda es recursiva, así que puede haber dos `IMG_0001.jpg`. Hay que asignar nombres únicos (por ejemplo, un hash de la ruta).
+- **Colisión en `site_libs/`**: dos mapas con el mismo nombre de dependencia en un sitio se pisan. El nombre debe incluir un hash del conjunto de fotos.
+- **Tiempo**: redimensionar cientos de fotos en cada renderizado es lento, así que hace falta caché.
+- **Lightbox**: el lightbox de Quarto actúa sobre imágenes presentes al cargar la página, no sobre popups creados después. Ampliar la foto requiere JS propio y una segunda versión más grande, lo que favorece las estrategias con archivos.
+
+# Recomendación de diseño
+
+Separar *preparar* las imágenes de *entregarlas*, y que el usuario elija la entrega con un argumento explícito:
+
+```{mermaid}
+flowchart LR
+  datos[Datos con rutas] --> preparar[Preparar imágenes<br>miniatura, JPEG, sin EXIF,<br>nombre único, caché]
+  preparar --> entrega{Argumento<br>pictures =}
+  entrega -->|"embed"| base64[Base64 en el popup]
+  entrega -->|"folder"| carpeta[Copiar a carpeta<br>+ ruta relativa]
+  entrega -->|"dependency"| dependencia[htmlDependency + JS]
+  datos -->|"url"| remota[Columna de URLs]
+  base64 --> mapa[Mapa mapgl]
+  carpeta --> mapa
+  dependencia --> mapa
+  remota --> mapa
+```
+
+Orden de desarrollo sugerido:
+
+1. **Función de preparación** (por ejemplo `pictmap_thumbnails()`): base de todas las estrategias. Resuelve peso, formato, orientación, privacidad y nombres.
+2. **`pictures = "embed"` por defecto**: funciona en todos los contextos y no necesita JS. Conviene avisar cuando el peso total supere cierto umbral.
+3. **`pictures = "folder"`** para blogs con muchas fotos: copia a una carpeta junto al `.qmd` e indica en un mensaje la línea `resources:` que hay que agregar. Es el patrón que ya funciona en el blog `paisajes`.
+4. **`pictures = "url"`**: casi gratis, basta con aceptar una columna de URLs y no tocar las imágenes.
+5. **`pictures = "dependency"`** al final, solo si se quiere un blog sin ninguna configuración. Es la opción más compleja (JS, nombres únicos) y tampoco funciona con documentos autocontenidos.
+
+No conviene detectar el contexto automáticamente: desde R no se sabe de forma confiable si el documento final será autocontenido, y un argumento explícito es más predecible.
+
+# Pendiente de verificar
+
+- Que los popups en base64 se vean bien en el navegador y en el Viewer (es lo esperado, pero no se abrió un navegador en estas pruebas).
+- Comportamiento de los popups en Shiny y en el Viewer con la dependencia.
+- Peso y fluidez reales con 500 fotos en base64.

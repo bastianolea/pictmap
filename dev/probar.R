@@ -7,6 +7,7 @@ path <- "~/Downloads/Fotos/"
 
 pictures <- pictmap_pics(path)
 
+# exiftoolr::install_exiftool()
 data_1 <- pictures |>
   pictmap_gps() |>
   filter_out(is.na(lat))
